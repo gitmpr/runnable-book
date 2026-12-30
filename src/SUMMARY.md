@@ -7,6 +7,7 @@
 - [SQL: NULL and joins](sql.md)
 - [Lua: everything is a table](lua.md)
 - [Go: slices, interfaces, channels](go.md)
+- [Zig: errors, memory, comptime](zig.md)
 - [Rust: ownership](rust.md)
 
 [How the runtimes work](runtimes.md)

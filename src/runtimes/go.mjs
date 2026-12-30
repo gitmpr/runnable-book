@@ -1,5 +1,6 @@
 // The official Go compiler and linker, themselves compiled to WebAssembly. A run does what
 // `go run` does: compile main.go, link it with the standard library, start the result.
+import { fetchGzip, fetchModule, unpack } from "./archive.mjs";
 import { serve } from "./worker-api.mjs";
 
 const VENDOR = new URL("./vendor/go/", import.meta.url);
@@ -137,16 +138,6 @@ globalThis.process = {
 
 // ---------- toolchain ----------
 
-async function fetchGzip(name) {
-    const response = await fetch(new URL(name, VENDOR));
-    if (!response.ok) throw new Error(`Could not load ${name} (HTTP ${response.status})`);
-    return new Response(response.body.pipeThrough(new DecompressionStream("gzip")));
-}
-
-async function fetchModule(name) {
-    return WebAssembly.compile(await (await fetchGzip(name)).arrayBuffer());
-}
-
 async function execute(module, args) {
     const go = new globalThis.Go();
     let code = 0;
@@ -172,19 +163,15 @@ async function execute(module, args) {
 
 serve(async () => {
     await import(new URL("wasm_exec.js", VENDOR));
-    const [compiler, linker, bundle] = await Promise.all([
-        fetchModule("compile.wasm.gz"),
-        fetchModule("link.wasm.gz"),
-        fetchGzip("packages.bin.gz").then((r) => r.arrayBuffer()).then((b) => new Uint8Array(b)),
+    const [compiler, linker, packages] = await Promise.all([
+        fetchModule(new URL("compile.wasm.gz", VENDOR)),
+        fetchModule(new URL("link.wasm.gz", VENDOR)),
+        fetchGzip(new URL("packages.bin.gz", VENDOR)),
     ]);
-
-    const headerEnd = bundle.indexOf(10);
-    let offset = headerEnd + 1;
     let importConfig = "";
-    for (const [name, size] of JSON.parse(new TextDecoder().decode(bundle.subarray(0, headerEnd)))) {
-        writeFile(`/pkg/${name}.a`, bundle.subarray(offset, offset + size));
+    for (const [name, data] of unpack(packages)) {
+        writeFile(`/pkg/${name}.a`, data);
         importConfig += `packagefile ${name}=/pkg/${name}.a\n`;
-        offset += size;
     }
     writeFile("/importcfg", encoder.encode(importConfig));
 

@@ -1,0 +1,99 @@
+diff --git a/lib/std/debug.zig b/lib/std/debug.zig
+index 51896c4b..d00e6e19 100644
+--- a/lib/std/debug.zig
++++ b/lib/std/debug.zig
+@@ -625,9 +625,12 @@ pub fn defaultPanic(
+         .stage2_powerpc,
+         .stage2_riscv64,
+         .stage2_spirv,
+-        .stage2_wasm,
+         .stage2_x86,
+         => @trap(),
++        .stage2_wasm => {
++            print("panic: {s}\n", .{msg});
++            @trap();
++        },
+         .stage2_x86_64 => switch (builtin.target.ofmt) {
+             .elf, .macho => {},
+             else => @trap(),
+diff --git a/src/dev.zig b/src/dev.zig
+index ac30cede..c980acc6 100644
+--- a/src/dev.zig
++++ b/src/dev.zig
+@@ -198,6 +198,7 @@ pub const Env = enum {
+             .wasm => switch (feature) {
+                 .stdio_listen,
+                 .incremental,
++                .legalize,
+                 .wasm_backend,
+                 .wasm_linker,
+                 => true,
+diff --git a/src/main.zig b/src/main.zig
+index 036adbf8..53ad9364 100644
+--- a/src/main.zig
++++ b/src/main.zig
+@@ -3020,8 +3020,8 @@ fn buildOutputType(
+         });
+     }
+ 
+-    const self_exe_path = switch (native_os) {
+-        .wasi => {},
++    const self_exe_path: ?[]const u8 = switch (native_os) {
++        .wasi => null,
+         else => fs.selfExePathAlloc(arena) catch |err| {
+             fatal("unable to find zig self exe path: {s}", .{@errorName(err)});
+         },
+@@ -3040,7 +3040,7 @@ fn buildOutputType(
+             };
+         },
+         if (native_os == .wasi) wasi_preopens,
+-        self_exe_path,
++        if (native_os == .wasi) {} else self_exe_path.?,
+     );
+     defer dirs.deinit();
+ 
+@@ -3581,6 +3581,7 @@ fn buildOutputType(
+     switch (listen) {
+         .none => {},
+         .stdio => {
++            if (native_os == .wasi) fatal("--listen is not available in this build", .{});
+             var stdin_reader = fs.File.stdin().reader(&stdin_buffer);
+             var stdout_writer = fs.File.stdout().writer(&stdout_buffer);
+             try serve(
+@@ -3596,6 +3597,7 @@ fn buildOutputType(
+             return cleanExit();
+         },
+         .ip4 => |ip4_addr| {
++            if (native_os == .wasi) fatal("--listen is not available in this build", .{});
+             const addr: std.net.Address = .{ .in = ip4_addr };
+ 
+             var server = try addr.listen(.{
+@@ -3650,6 +3652,7 @@ fn buildOutputType(
+         .zig_test => !test_no_exec,
+         else => false,
+     }) {
++        if (native_os == .wasi) fatal("this build cannot start programs", .{});
+         dev.checkAny(&.{ .run_command, .test_command });
+ 
+         if (test_exec_args.items.len == 0 and target.ofmt == .c and emit_bin_resolved != .no) {
+@@ -3686,7 +3689,7 @@ fn buildOutputType(
+             gpa,
+             arena,
+             test_exec_args.items,
+-            self_exe_path,
++            self_exe_path.?,
+             arg_mode,
+             target,
+             &comp_destroyed,
+diff --git a/src/target.zig b/src/target.zig
+index f8201d69..825d7504 100644
+--- a/src/target.zig
++++ b/src/target.zig
+@@ -864,6 +864,7 @@ pub inline fn backendSupportsFeature(backend: std.builtin.CompilerBackend, compt
+             .stage2_llvm,
+             .stage2_x86_64,
+             .stage2_riscv64,
++            .stage2_wasm,
+             => true,
+             else => false,
+         },

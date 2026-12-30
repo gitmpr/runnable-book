@@ -1,13 +1,16 @@
 // Collects every language runtime in src/runtimes/vendor, which mdBook copies into
-// the site. Needs Node and Go. Run it once after cloning and after a version bump.
+// the site. Needs Node, Go, Zig and Git. Run it once after cloning and after a version bump.
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { gzipSync } from "node:zlib";
 import { build } from "esbuild";
 
 const VENDOR = "src/runtimes/vendor";
+
+const ZIG_VERSION = "0.15.2";
+const ZIG_COMMIT = "e4cbd752c8c05f131051f8c873cff7823177d7d3";
 
 // Standard library packages that Go blocks may import. Each one adds to the download.
 const GO_PACKAGES = [
@@ -24,6 +27,12 @@ function writeGzip(path, data) {
     const packed = gzipSync(data, { level: 9 });
     writeFileSync(join(VENDOR, path), packed);
     console.log(`  ${path}: ${(packed.length / 1e6).toFixed(1)} MB`);
+}
+
+// Packs files in one archive: a JSON index line, then all contents back to back.
+function writeArchive(path, files) {
+    const index = files.map(([name, data]) => [name, data.length]);
+    writeGzip(path, Buffer.concat([Buffer.from(JSON.stringify(index) + "\n"), ...files.map(([, data]) => data)]));
 }
 
 async function buildBash() {
@@ -59,20 +68,63 @@ function buildGo() {
         writeGzip(`go/${tool}.wasm.gz`, readFileSync(out));
     }
 
-    // Bundle the compiled packages: a JSON index line, then all archives back to back.
     const list = go("list", "-export", "-deps", "-trimpath", "-f",
         "{{if .Export}}{{.ImportPath}} {{.Export}}{{end}}", ...GO_PACKAGES);
-    const index = [];
-    const parts = [];
-    for (const line of list.trim().split("\n")) {
+    writeArchive("go/packages.bin.gz", list.trim().split("\n").map((line) => {
         const [name, file] = line.split(" ");
-        parts.push(readFileSync(file));
-        index.push([name, parts.at(-1).length]);
-    }
-    writeGzip("go/packages.bin.gz", Buffer.concat([Buffer.from(JSON.stringify(index) + "\n"), ...parts]));
+        return [name, readFileSync(file)];
+    }));
 
     cpSync(join(go("env", "GOROOT").trim(), "lib/wasm/wasm_exec.js"), join(VENDOR, "go/wasm_exec.js"));
     rmSync(tmp, { recursive: true });
+}
+
+// The Zig compiler, compiled to WebAssembly by itself. This takes a few minutes, so the
+// result is kept in .cache/. Set ZIG to choose a compiler, e.g. ZIG="python3 -m ziglang".
+async function buildZig() {
+    const cache = resolve(`.cache/zig-${ZIG_VERSION}`);
+    if (!existsSync(cache)) {
+        const [zig, ...zigArgs] = (process.env.ZIG ?? "zig").split(" ");
+        const run = (command, args, cwd) => execFileSync(command, args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
+        const version = run(zig, [...zigArgs, "version"]).trim();
+        if (version !== ZIG_VERSION) throw new Error(`Need Zig ${ZIG_VERSION}, found ${version}`);
+
+        console.log("  building the Zig compiler; this takes a few minutes");
+        const source = mkdtempSync(join(tmpdir(), "zig-source-"));
+        run("git", ["-c", "advice.detachedHead=false", "clone", "-q", "--depth", "1", "--branch", ZIG_VERSION, "https://github.com/ziglang/zig", source]);
+        const commit = run("git", ["rev-parse", "HEAD"], source).trim();
+        if (commit !== ZIG_COMMIT) throw new Error(`Zig ${ZIG_VERSION} is at an unexpected commit: ${commit}`);
+        run("git", ["apply", resolve("runtimes/zig/wasm-build.patch")], source);
+
+        const out = join(source, "out");
+        mkdirSync(out);
+        run(zig, [...zigArgs, "build", "-Dtarget=wasm32-wasi", "-Doptimize=ReleaseSmall", "-Dno-lib", "-Ddev=wasm",
+            `-Dversion-string=${ZIG_VERSION}`, "--prefix", out], source);
+        // Linked into every program; compiling it on each run would be slow.
+        run(zig, [...zigArgs, "build-obj", "lib/compiler_rt.zig", "-target", "wasm32-wasi", "-OReleaseSmall",
+            `-femit-bin=${join(out, "compiler_rt.o")}`], source);
+        cpSync(join(source, "lib/std"), join(out, "std"), { recursive: true });
+        rmSync(`${cache}.tmp`, { recursive: true, force: true });
+        cpSync(out, `${cache}.tmp`, { recursive: true });
+        renameSync(`${cache}.tmp`, cache);
+        rmSync(source, { recursive: true, force: true });
+    }
+
+    mkdirSync(join(VENDOR, "zig"), { recursive: true });
+    writeGzip("zig/zig.wasm.gz", readFileSync(join(cache, "bin/zig.wasm")));
+    writeGzip("zig/compiler_rt.o.gz", readFileSync(join(cache, "compiler_rt.o")));
+    writeArchive("zig/std.bin.gz", readdirSync(join(cache, "std"), { recursive: true })
+        .filter((name) => name.endsWith(".zig"))
+        .sort()
+        .map((name) => [name, readFileSync(join(cache, "std", name))]));
+    await build({
+        entryPoints: ["node_modules/@bjorn3/browser_wasi_shim/dist/index.js"],
+        outfile: join(VENDOR, "zig/wasi-shim.mjs"),
+        bundle: true,
+        minify: true,
+        format: "esm",
+        logLevel: "warning",
+    });
 }
 
 rmSync(VENDOR, { recursive: true, force: true });
@@ -84,4 +136,5 @@ cpSync("node_modules/@sqlite.org/sqlite-wasm/dist", join(VENDOR, "sql"), {
 });
 await buildBash();
 buildGo();
+await buildZig();
 console.log(`Runtimes ready in ${VENDOR}`);

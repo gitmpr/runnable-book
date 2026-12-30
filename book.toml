@@ -1,6 +1,6 @@
 [book]
 title = "The Runnable Book"
-description = "One book, six languages, and every code block runs in your browser"
+description = "One book, seven languages, and every code block runs in your browser"
 language = "en"
 src = "src"
 
@@ -15,11 +15,10 @@ git-repository-url = "https://github.com/gitmpr/runnable-book"
 additional-css = ["theme/wide.css", "theme/catppuccin.css", "theme/palettes.css", "theme/code-colors.css", "theme/theme-picker.css", "theme/synthwave.css", "theme/runner.css"]
 additional-js = ["theme/rustc-output.js", "theme/runner.js"]
 
+# theme/runner.js runs all languages, Rust included. mdBook's own playground would contact
+# play.rust-lang.org as soon as a page opens.
 [output.html.playground]
-editable = true
-copyable = true
-line-numbers = true
-runnable = true
+runnable = false
 
 [output.html.print]
 enable = false

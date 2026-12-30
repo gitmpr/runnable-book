@@ -1,22 +1,82 @@
 # The Runnable Book
 
-Six languages, and every code block is a small editor. Press **Run**, change something,
-and run it again. There is nothing to install.
+One small program, in seven languages. Each block below is a real editor with its own
+**Run** button. Change the numbers and run it again.
 
-Each chapter takes one idea that surprises people in that language. It starts with a
-working program, and then has "Break it" blocks that go wrong in an instructive way.
+A language is downloaded the first time you run it, and not before. The size is next to
+each button.
 
-Try it:
+**[Python](python.md)**
 
 ```python,run
-for language in ["Python", "Bash", "SQL", "Lua", "Go", "Rust"]:
-    print(f"Hello from a page about {language}!")
+numbers = [1, 2, 3]
+print("Python says", sum(n * n for n in numbers))
 ```
 
-- **Run** starts the code, and `Ctrl+Enter` does the same from inside the editor.
-- **Stop** ends a program that never finishes.
-- **Reset** appears once you change something, and puts the original back.
+**[Bash](bash.md)**
 
-The first run of a language downloads its runtime. That is under 1 MB for Bash, SQL and
-Lua, about 6 MB for Python and about 19 MB for Go, so mind your data plan. Rust needs no
-download, because its code runs on the Rust Playground server.
+```bash,run
+sum=0
+for n in 1 2 3; do sum=$((sum + n * n)); done
+echo "Bash says $sum"
+```
+
+**[SQL](sql.md)**
+
+```sql,run
+WITH numbers(n) AS (VALUES (1), (2), (3))
+SELECT 'SQL says ' || sum(n * n) AS answer FROM numbers;
+```
+
+**[Lua](lua.md)**
+
+```lua,run
+local sum = 0
+for _, n in ipairs({ 1, 2, 3 }) do sum = sum + n * n end
+print("Lua says " .. sum)
+```
+
+**[Go](go.md)**
+
+```go,run
+package main
+
+import "fmt"
+
+func main() {
+	sum := 0
+	for _, n := range []int{1, 2, 3} {
+		sum += n * n
+	}
+	fmt.Println("Go says", sum)
+}
+```
+
+**[Zig](zig.md)**
+
+```zig,run
+const std = @import("std");
+
+pub fn main() void {
+    var sum: u32 = 0;
+    for ([_]u32{ 1, 2, 3 }) |n| sum += n * n;
+    std.debug.print("Zig says {d}\n", .{sum});
+}
+```
+
+**[Rust](rust.md)**
+
+```rust,run
+fn main() {
+    let sum: i32 = [1, 2, 3].iter().map(|n| n * n).sum();
+    println!("Rust says {sum}");
+}
+```
+
+## What is in the chapters
+
+Each chapter takes something that surprises people in that language. It starts with code
+that works, and most have "Break it" blocks that go wrong in an instructive way.
+
+**Stop** ends a program that never finishes. **Reset** appears once you change something,
+and puts the original back. `Ctrl+Enter` runs the block you are typing in.

@@ -3,12 +3,13 @@
 Read it online: https://gitmpr.github.io/runnable-book/
 
 An [mdBook](https://rust-lang.github.io/mdBook/) in which code blocks in Python, Bash, SQL,
-Lua, Go and Rust are editable and have a Run button. Everything except Rust runs in the
+Lua, Go, Zig and Rust are editable and have a Run button. Everything except Rust runs in the
 reader's browser, so GitHub Pages is all the hosting it needs.
 
 ## Usage
 
-Needs Node 22, Go 1.27 and mdBook 0.5.4.
+Needs Node 22, Go 1.27, Zig 0.15.2 and mdBook 0.5.4. If your Zig is another version, use
+`pip install ziglang==0.15.2` and set `ZIG="python3 -m ziglang"`.
 
 ```sh
 npm ci
@@ -32,7 +33,11 @@ print(1 / 0)
 ````
 
 `fails` marks a block that should end with an error; the test checks that it does. Rust
-blocks use mdBook's own `rust,editable`.
+blocks use `compile_fail` instead, which `mdbook test` understands too. For a new `fails`
+block, add the expected message to `ERRORS` in `scripts/test-book.mjs`.
+
+Nothing is downloaded or contacted until a reader presses Run, and the test checks that.
+mdBook's own playground is switched off, because it contacts play.rust-lang.org on page load.
 
 ## Runtimes
 
@@ -43,7 +48,8 @@ blocks use mdBook's own `rust,editable`.
 | SQL | SQLite WebAssembly build | Apache-2.0 |
 | Lua | Wasmoon (Lua 5.4) | MIT |
 | Go | the Go compiler and linker, built for `js/wasm` | BSD-3-Clause |
-| Rust | play.rust-lang.org, through mdBook | |
+| Zig | the Zig 0.15.2 compiler, built for `wasm32-wasi` | MIT |
+| Rust | play.rust-lang.org | |
 
 ## Adding a language
 
@@ -55,6 +61,14 @@ blocks use mdBook's own `rust,editable`.
 
 Go blocks can only import the packages listed in `GO_PACKAGES` in
 `scripts/build-runtimes.mjs`.
+
+### Zig
+
+Building the compiler takes a few minutes the first time; the result is kept in `.cache`.
+`runtimes/zig/wasm-build.patch` is needed because Zig 0.15.2 does not build for
+`wasm32-wasi` as released, and its WebAssembly backend does not print panic messages.
+The way of running Zig in a browser follows
+[zigtools/playground](https://github.com/zigtools/playground).
 
 ## Theme
 

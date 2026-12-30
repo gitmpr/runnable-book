@@ -9,6 +9,7 @@
     "test": "node scripts/test-book.mjs"
   },
   "devDependencies": {
+    "@bjorn3/browser_wasi_shim": "0.4.2",
     "@sqlite.org/sqlite-wasm": "3.55.0-build1",
     "esbuild": "0.28.2",
     "just-bash": "3.6.5",

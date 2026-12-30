@@ -1,0 +1,19 @@
+{
+  "name": "runnable-book",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "runtimes": "node scripts/build-runtimes.mjs",
+    "build": "mdbook build",
+    "serve": "mdbook serve --open",
+    "test": "node scripts/test-book.mjs"
+  },
+  "devDependencies": {
+    "@sqlite.org/sqlite-wasm": "3.55.0-build1",
+    "esbuild": "0.28.2",
+    "just-bash": "3.6.5",
+    "playwright": "1.63.0",
+    "pyodide": "314.0.8",
+    "wasmoon": "1.16.0"
+  }
+}

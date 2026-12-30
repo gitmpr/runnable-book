@@ -1,0 +1,25 @@
+[book]
+title = "The Runnable Book"
+description = "One book, six languages, and every code block runs in your browser"
+language = "en"
+src = "src"
+
+[rust]
+edition = "2024"
+
+[output.html]
+default-theme = "rosepinedawn"
+preferred-dark-theme = "rosepine"
+site-url = "/runnable-book/"
+git-repository-url = "https://github.com/gitmpr/runnable-book"
+additional-css = ["theme/wide.css", "theme/catppuccin.css", "theme/palettes.css", "theme/code-colors.css", "theme/theme-picker.css", "theme/synthwave.css", "theme/runner.css"]
+additional-js = ["theme/rustc-output.js", "theme/runner.js"]
+
+[output.html.playground]
+editable = true
+copyable = true
+line-numbers = true
+runnable = true
+
+[output.html.print]
+enable = false

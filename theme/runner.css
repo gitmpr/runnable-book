@@ -1,0 +1,133 @@
+/* Editable, runnable code blocks (see runner.js). */
+
+.runner {
+    margin: 1.2em 0;
+    border: 1px solid var(--theme-popup-border);
+    border-radius: 6px;
+    overflow: hidden;
+}
+
+.runner-scroll {
+    overflow-x: auto;
+}
+
+/* The textarea lies exactly on top of the highlighted copy. */
+.runner-editor {
+    display: grid;
+    min-width: max-content;
+}
+
+.runner-editor > code.hljs,
+.runner-editor > textarea {
+    grid-area: 1 / 1;
+    box-sizing: border-box;
+    min-width: 100%;
+    margin: 0;
+    padding: 0.8em 1em;
+    border: 0;
+    border-radius: 0;
+    font-family: var(--mono-font);
+    font-size: var(--code-font-size);
+    font-weight: normal;
+    line-height: 1.5;
+    letter-spacing: normal;
+    tab-size: 4;
+    white-space: pre;
+    overflow: hidden;
+}
+
+/* Same glyph widths everywhere, or the caret drifts away from the text. */
+.runner-editor > code.hljs * {
+    font-weight: normal;
+    font-style: normal;
+}
+
+/* The color themes leave these two at a light-theme default. */
+.runner-editor .hljs-title {
+    color: var(--links);
+}
+
+.runner-editor .hljs-params {
+    color: inherit;
+}
+
+.runner-editor > textarea {
+    width: 100%;
+    height: 100%;
+    resize: none;
+    background: transparent;
+    color: transparent;
+    caret-color: var(--fg);
+    outline: none;
+}
+
+.runner-editor > textarea::selection {
+    background: color-mix(in srgb, var(--links) 30%, transparent);
+}
+
+.runner:focus-within {
+    border-color: var(--links);
+}
+
+.runner-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+    padding: 0.4em 0.6em;
+    border-top: 1px solid var(--theme-popup-border);
+    font-size: 0.85em;
+}
+
+.runner-bar button {
+    font: inherit;
+    min-height: 2.4em;
+    padding: 0 1em;
+    border: 1px solid var(--theme-popup-border);
+    border-radius: 4px;
+    background: var(--bg);
+    color: var(--fg);
+    cursor: pointer;
+}
+
+.runner-bar button:hover {
+    background: var(--theme-hover);
+}
+
+.runner-bar button[hidden] {
+    display: none;
+}
+
+.runner-bar .runner-run {
+    border-color: var(--links);
+    color: var(--links);
+    font-weight: bold;
+}
+
+.runner-status {
+    margin-inline-start: auto;
+    opacity: 0.75;
+}
+
+.runner-output {
+    margin: 0;
+    padding: 0.8em 1em;
+    max-height: 24em;
+    overflow: auto;
+    border-top: 1px dashed var(--theme-popup-border);
+    font-family: var(--mono-font);
+    font-size: var(--code-font-size);
+    line-height: 1.5;
+    white-space: pre;
+}
+
+.runner-output[hidden] {
+    display: none;
+}
+
+.runner-stderr {
+    color: var(--rustc-error);
+}
+
+.runner-note {
+    opacity: 0.6;
+}

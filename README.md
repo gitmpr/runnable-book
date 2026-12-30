@@ -64,11 +64,11 @@ Go blocks can only import the packages listed in `GO_PACKAGES` in
 
 ### Zig
 
-Building the compiler takes a few minutes the first time; the result is kept in `.cache`.
-The source comes from Codeberg, where Zig is developed. For a new version, change
-`ZIG_VERSION` and `ZIG_COMMIT` in `scripts/build-runtimes.mjs` and the version in the
-workflow, and check the chapter. The way of running Zig in a browser follows
-[zigtools/playground](https://github.com/zigtools/playground).
+`runtimes/zig/zig.wasm.gz` is the Zig compiler built for WebAssembly. It is in git because
+the source is on Codeberg, which is not always available. For a new version, change it in
+`scripts/build-zig-compiler.sh`, run that script, and update `ZIG_VERSION` in
+`scripts/build-runtimes.mjs`, the workflow, this file and the chapter. The way of running
+Zig in a browser follows [zigtools/playground](https://github.com/zigtools/playground).
 
 ## Theme
 

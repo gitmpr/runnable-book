@@ -1,16 +1,15 @@
 // Collects every language runtime in src/runtimes/vendor, which mdBook copies into
-// the site. Needs Node, Go, Zig and Git. Run it once after cloning and after a version bump.
+// the site. Needs Node, Go and Zig. Run it once after cloning and after a version bump.
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { build } from "esbuild";
 
 const VENDOR = "src/runtimes/vendor";
 
 const ZIG_VERSION = "0.17.1";
-const ZIG_COMMIT = "be248cc1fdc3cc654f9ec8ba68514bcb93b204fe";
 
 // Standard library packages that Go blocks may import. Each one adds to the download.
 const GO_PACKAGES = [
@@ -79,57 +78,30 @@ function buildGo() {
     rmSync(tmp, { recursive: true });
 }
 
-// Codeberg sometimes answers with an error when it is busy, so try a few times.
-async function cloneZig(run, target) {
-    for (let attempt = 1; ; attempt++) {
-        try {
-            run("git", ["-c", "advice.detachedHead=false", "clone", "-q", "--depth", "1", "--branch", ZIG_VERSION, "https://codeberg.org/ziglang/zig", target]);
-            return;
-        } catch (error) {
-            if (attempt === 6) throw error;
-            await new Promise((done) => setTimeout(done, attempt * 20000));
-        }
-    }
-}
-
-// The Zig compiler, compiled to WebAssembly by itself. This takes a few minutes, so the
-// result is kept in .cache/. Set ZIG to choose a compiler, e.g. ZIG="python3 -m ziglang".
+// The compiler itself is in git; scripts/build-zig-compiler.sh makes it. Its standard library
+// comes from the installed Zig. Set ZIG to choose one, e.g. ZIG="python3 -m ziglang".
 async function buildZig() {
-    const cache = resolve(`.cache/zig-${ZIG_VERSION}`);
-    if (!existsSync(cache)) {
-        const [zig, ...zigArgs] = (process.env.ZIG ?? "zig").split(" ");
-        const run = (command, args, cwd) => execFileSync(command, args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
-        const version = run(zig, [...zigArgs, "version"]).trim();
-        if (version !== ZIG_VERSION) throw new Error(`Need Zig ${ZIG_VERSION}, found ${version}`);
-
-        console.log("  building the Zig compiler; this takes a few minutes");
-        const source = mkdtempSync(join(tmpdir(), "zig-source-"));
-        await cloneZig(run, source);
-        const commit = run("git", ["rev-parse", "HEAD"], source).trim();
-        if (commit !== ZIG_COMMIT) throw new Error(`Zig ${ZIG_VERSION} is at an unexpected commit: ${commit}`);
-
-        const out = join(source, "out");
-        mkdirSync(out);
-        run(zig, [...zigArgs, "build", "-Dtarget=wasm32-wasi", "-Doptimize=small", "-Dno-lib", "-Ddev=wasm",
-            `-Dversion-string=${ZIG_VERSION}`, "--prefix", out], source);
-        // Linked into every program; compiling it on each run would be slow.
-        run(zig, [...zigArgs, "build-obj", "lib/compiler_rt.zig", "-target", "wasm32-wasi", "-O", "small",
-            `-femit-bin=${join(out, "compiler_rt.o")}`], source);
-        cpSync(join(source, "lib/std"), join(out, "std"), { recursive: true });
-        rmSync(`${cache}.tmp`, { recursive: true, force: true });
-        cpSync(out, `${cache}.tmp`, { recursive: true });
-        renameSync(`${cache}.tmp`, cache);
-        rmSync(source, { recursive: true, force: true });
-    }
+    const [command, ...prefix] = (process.env.ZIG ?? "zig").split(" ");
+    const zig = (...args) => execFileSync(command, [...prefix, ...args], { encoding: "utf8" });
+    const version = zig("version").trim();
+    if (version !== ZIG_VERSION) throw new Error(`Need Zig ${ZIG_VERSION}, found ${version}`);
+    const library = zig("env").match(/\.lib_dir = "(.*)"/)[1];
 
     mkdirSync(join(VENDOR, "zig"), { recursive: true });
-    writeGzip("zig/zig.wasm.gz", readFileSync(join(cache, "bin/zig.wasm")));
-    writeGzip("zig/compiler_rt.o.gz", readFileSync(join(cache, "compiler_rt.o")));
-    writeArchive("zig/std.bin.gz", readdirSync(join(cache, "std"), { recursive: true })
+    cpSync("runtimes/zig/zig.wasm.gz", join(VENDOR, "zig/zig.wasm.gz"));
+
+    // Linked into every program; compiling it on each run would be slow.
+    const tmp = mkdtempSync(join(tmpdir(), "zig-runtime-"));
+    const compilerRt = join(tmp, "compiler_rt.o");
+    zig("build-obj", join(library, "compiler_rt.zig"), "-target", "wasm32-wasi", "-O", "small", `-femit-bin=${compilerRt}`);
+    writeGzip("zig/compiler_rt.o.gz", readFileSync(compilerRt));
+    rmSync(tmp, { recursive: true });
+
+    const std = join(library, "std");
+    writeArchive("zig/std.bin.gz", readdirSync(std, { recursive: true })
         .filter((name) => name.endsWith(".zig"))
         .sort()
-        // The library's own tests stay behind as empty files, as in the official Zig packages.
-        .map((name) => [name, /(^|[/_])test\.zig$/.test(name) ? Buffer.alloc(0) : readFileSync(join(cache, "std", name))]));
+        .map((name) => [name, readFileSync(join(std, name))]));
     await build({
         entryPoints: ["node_modules/@bjorn3/browser_wasi_shim/dist/index.js"],
         outfile: join(VENDOR, "zig/wasi-shim.mjs"),

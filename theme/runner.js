@@ -11,7 +11,7 @@
         sql: { label: "SQLite", script: "sql.mjs", idle: "0.6 MB on first run" },
         lua: { label: "Lua", script: "lua.js", idle: "0.2 MB on first run", classic: true },
         go: { label: "Go", script: "go.mjs", idle: "19 MB on first run" },
-        zig: { label: "Zig", script: "zig.mjs", idle: "4 MB on first run" },
+        zig: { label: "Zig", script: "zig.mjs", idle: "4.5 MB on first run" },
         rust: { label: "Rust", script: "rust.mjs", idle: "runs on a server" },
     };
     const MAX_OUTPUT = 100000;

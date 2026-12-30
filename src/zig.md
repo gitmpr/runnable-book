@@ -96,7 +96,7 @@ pub fn main() void {
 }
 ```
 
-A debug build checks every index and stops with a panic. The `ReleaseFast` mode leaves
+A debug build checks every index and stops with a panic. A build with `-O fast` leaves
 these checks out, and then this is undefined behavior, as in C.
 
 ## Break it: ignore an error
@@ -114,5 +114,5 @@ pub fn main() void {
 Zig does not compile this. Write `try save();` and change `main` to return `!void`, or
 decide what to do with `save() catch ...`.
 
-> This chapter uses Zig 0.15.2, and newer versions exist. Zig has not reached version 1.0,
-> so its standard library still changes between releases, input and output most of all.
+> This chapter uses Zig 0.17.1. Zig has not reached version 1.0, so its standard library
+> still changes between releases, input and output most of all.

@@ -33,13 +33,13 @@ jobs:
 
       - name: Install Zig
         run: |
-          pip install --break-system-packages ziglang==0.15.2
+          pip install --break-system-packages ziglang==0.17.1
           echo "ZIG=python3 -m ziglang" >> "$GITHUB_ENV"
       - name: Reuse the built Zig runtime
         uses: actions/cache@v6
         with:
           path: .cache
-          key: zig-runtime-${{ hashFiles('runtimes/zig/**', 'scripts/build-runtimes.mjs') }}
+          key: zig-runtime-${{ hashFiles('scripts/build-runtimes.mjs') }}
 
       - name: Install mdBook
         run: |

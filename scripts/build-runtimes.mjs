@@ -9,8 +9,8 @@ import { build } from "esbuild";
 
 const VENDOR = "src/runtimes/vendor";
 
-const ZIG_VERSION = "0.15.2";
-const ZIG_COMMIT = "e4cbd752c8c05f131051f8c873cff7823177d7d3";
+const ZIG_VERSION = "0.17.1";
+const ZIG_COMMIT = "be248cc1fdc3cc654f9ec8ba68514bcb93b204fe";
 
 // Standard library packages that Go blocks may import. Each one adds to the download.
 const GO_PACKAGES = [
@@ -79,6 +79,19 @@ function buildGo() {
     rmSync(tmp, { recursive: true });
 }
 
+// Codeberg sometimes answers with an error when it is busy, so try a few times.
+async function cloneZig(run, target) {
+    for (let attempt = 1; ; attempt++) {
+        try {
+            run("git", ["-c", "advice.detachedHead=false", "clone", "-q", "--depth", "1", "--branch", ZIG_VERSION, "https://codeberg.org/ziglang/zig", target]);
+            return;
+        } catch (error) {
+            if (attempt === 6) throw error;
+            await new Promise((done) => setTimeout(done, attempt * 20000));
+        }
+    }
+}
+
 // The Zig compiler, compiled to WebAssembly by itself. This takes a few minutes, so the
 // result is kept in .cache/. Set ZIG to choose a compiler, e.g. ZIG="python3 -m ziglang".
 async function buildZig() {
@@ -91,17 +104,16 @@ async function buildZig() {
 
         console.log("  building the Zig compiler; this takes a few minutes");
         const source = mkdtempSync(join(tmpdir(), "zig-source-"));
-        run("git", ["-c", "advice.detachedHead=false", "clone", "-q", "--depth", "1", "--branch", ZIG_VERSION, "https://github.com/ziglang/zig", source]);
+        await cloneZig(run, source);
         const commit = run("git", ["rev-parse", "HEAD"], source).trim();
         if (commit !== ZIG_COMMIT) throw new Error(`Zig ${ZIG_VERSION} is at an unexpected commit: ${commit}`);
-        run("git", ["apply", resolve("runtimes/zig/wasm-build.patch")], source);
 
         const out = join(source, "out");
         mkdirSync(out);
-        run(zig, [...zigArgs, "build", "-Dtarget=wasm32-wasi", "-Doptimize=ReleaseSmall", "-Dno-lib", "-Ddev=wasm",
+        run(zig, [...zigArgs, "build", "-Dtarget=wasm32-wasi", "-Doptimize=small", "-Dno-lib", "-Ddev=wasm",
             `-Dversion-string=${ZIG_VERSION}`, "--prefix", out], source);
         // Linked into every program; compiling it on each run would be slow.
-        run(zig, [...zigArgs, "build-obj", "lib/compiler_rt.zig", "-target", "wasm32-wasi", "-OReleaseSmall",
+        run(zig, [...zigArgs, "build-obj", "lib/compiler_rt.zig", "-target", "wasm32-wasi", "-O", "small",
             `-femit-bin=${join(out, "compiler_rt.o")}`], source);
         cpSync(join(source, "lib/std"), join(out, "std"), { recursive: true });
         rmSync(`${cache}.tmp`, { recursive: true, force: true });
@@ -116,7 +128,8 @@ async function buildZig() {
     writeArchive("zig/std.bin.gz", readdirSync(join(cache, "std"), { recursive: true })
         .filter((name) => name.endsWith(".zig"))
         .sort()
-        .map((name) => [name, readFileSync(join(cache, "std", name))]));
+        // The library's own tests stay behind as empty files, as in the official Zig packages.
+        .map((name) => [name, /(^|[/_])test\.zig$/.test(name) ? Buffer.alloc(0) : readFileSync(join(cache, "std", name))]));
     await build({
         entryPoints: ["node_modules/@bjorn3/browser_wasi_shim/dist/index.js"],
         outfile: join(VENDOR, "zig/wasi-shim.mjs"),

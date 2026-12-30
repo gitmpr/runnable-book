@@ -8,8 +8,8 @@ reader's browser, so GitHub Pages is all the hosting it needs.
 
 ## Usage
 
-Needs Node 22, Go 1.27, Zig 0.15.2 and mdBook 0.5.4. If your Zig is another version, use
-`pip install ziglang==0.15.2` and set `ZIG="python3 -m ziglang"`.
+Needs Node 22, Go 1.27, Zig 0.17.1 and mdBook 0.5.4. If your Zig is another version, use
+`pip install ziglang==0.17.1` and set `ZIG="python3 -m ziglang"`.
 
 ```sh
 npm ci
@@ -48,7 +48,7 @@ mdBook's own playground is switched off, because it contacts play.rust-lang.org 
 | SQL | SQLite WebAssembly build | Apache-2.0 |
 | Lua | Wasmoon (Lua 5.4) | MIT |
 | Go | the Go compiler and linker, built for `js/wasm` | BSD-3-Clause |
-| Zig | the Zig 0.15.2 compiler, built for `wasm32-wasi` | MIT |
+| Zig | the Zig 0.17.1 compiler, built for `wasm32-wasi` | MIT |
 | Rust | play.rust-lang.org | |
 
 ## Adding a language
@@ -65,9 +65,9 @@ Go blocks can only import the packages listed in `GO_PACKAGES` in
 ### Zig
 
 Building the compiler takes a few minutes the first time; the result is kept in `.cache`.
-`runtimes/zig/wasm-build.patch` is needed because Zig 0.15.2 does not build for
-`wasm32-wasi` as released, and its WebAssembly backend does not print panic messages.
-The way of running Zig in a browser follows
+The source comes from Codeberg, where Zig is developed. For a new version, change
+`ZIG_VERSION` and `ZIG_COMMIT` in `scripts/build-runtimes.mjs` and the version in the
+workflow, and check the chapter. The way of running Zig in a browser follows
 [zigtools/playground](https://github.com/zigtools/playground).
 
 ## Theme

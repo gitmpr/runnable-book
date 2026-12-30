@@ -15,7 +15,7 @@ const ERRORS = {
     sql: ["FOREIGN KEY constraint failed"],
     lua: ["attempt to index a number value"],
     go: ["all goroutines are asleep", "declared and not used"],
-    zig: ["index out of bounds", "error union is ignored"],
+    zig: ["index out of bounds", "is ignored"],
     rust: ["E0382"],
 };
 const TYPES = {

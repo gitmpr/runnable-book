@@ -3,8 +3,8 @@
 One small program, in seven languages. Each block below is a real editor with its own
 **Run** button. Change the numbers and run it again.
 
-A language is downloaded the first time you run it, and not before. The size is next to
-each button.
+A language runtime is only downloaded the first time you run it. The size is next to each
+button.
 
 **[Python](python.md)**
 

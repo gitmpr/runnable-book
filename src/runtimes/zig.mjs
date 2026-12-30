@@ -20,30 +20,6 @@ async function execute(module, args, write, stream, folders) {
     return wasi.start(await WebAssembly.instantiate(module, { wasi_snapshot_preview1: wasi.wasiImport }));
 }
 
-// Zig 0.15 marks `_start` as the module's start function, so the program would already run
-// while it is being instantiated, before its output is connected. Drop that section (id 8).
-function withoutStartSection(wasm) {
-    let position = 8; // after the magic number and the version
-    while (position < wasm.length) {
-        const begin = position;
-        const id = wasm[position++];
-        let size = 0;
-        for (let shift = 0, more = true; more; shift += 7) {
-            const byte = wasm[position++];
-            size |= (byte & 127) << shift;
-            more = byte > 127;
-        }
-        position += size;
-        if (id === 8) {
-            const result = new Uint8Array(wasm.length - (position - begin));
-            result.set(wasm.subarray(0, begin));
-            result.set(wasm.subarray(position), begin);
-            return result;
-        }
-    }
-    return wasm;
-}
-
 function buildTree(archive) {
     const root = new Map();
     for (const [path, data] of unpack(archive)) {
@@ -76,7 +52,7 @@ serve(async () => {
         const args = ["zig", "build-exe", "main.zig", "compiler_rt.o", "-fno-compiler-rt", "-fno-ubsan-rt", "-fno-reference-trace"];
         if (await execute(compiler, args, write, "stderr", [work, library, cache])) return false;
 
-        const program = await WebAssembly.compile(withoutStartSection(work.dir.contents.get("main.wasm").data));
+        const program = await WebAssembly.compile(work.dir.contents.get("main.wasm").data);
         try {
             // std.debug.print writes to stderr, but in these examples it is ordinary output.
             const status = await execute(program, ["main"], write, "stdout", []);

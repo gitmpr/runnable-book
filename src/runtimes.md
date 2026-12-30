@@ -7,13 +7,13 @@
 | SQL | [SQLite](https://sqlite.org/wasm), official WebAssembly build | in your browser | about 0.6 MB |
 | Lua | [Wasmoon](https://github.com/ceifa/wasmoon): the Lua 5.4 VM in WebAssembly | in your browser | about 0.2 MB |
 | Go | the official Go compiler and linker in WebAssembly | in your browser | about 19 MB |
-| Zig | the official Zig 0.15.2 compiler in WebAssembly, with a small patch | in your browser | about 4 MB |
+| Zig | the official Zig 0.17.1 compiler in WebAssembly | in your browser | about 4.5 MB |
 | Rust | [Rust Playground](https://play.rust-lang.org) | on a server | nothing |
 
 Except for Rust, everything comes from the same site as this page, and your code is not
 sent anywhere.
 
-A runtime is downloaded the first time you press **Run** for that language, and never before.
+A runtime is only downloaded the first time you press **Run** for that language.
 
 Each language gets its own [Web Worker](https://developer.mozilla.org/docs/Web/API/Web_Workers_API),
 a background thread. An endless loop therefore cannot freeze the page, and **Stop** simply
